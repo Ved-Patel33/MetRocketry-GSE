@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rocket Ground Support Equipment Control Panel</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #1a1a1a;
+            color: #e0e0e0;
+            overflow: hidden; /* Prevent body scroll */
+        }
+
+        .header {
+            background-color: #0f0f0f;
+            padding: 0.5rem 1rem;
+            border-bottom: 2px solid #00cc00;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            color: #00cc00;
+            font-size: 1.4rem;
+            font-weight: bold;
+        }
+
+        .config-toggle {
+            background-color: #00cc00;
+            color: #fff;
+            border: none;
+            padding: 0.3rem 0.8rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        .config-toggle:hover {
+            background-color: #009900;
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr 2fr;
+            grid-template-rows: auto auto 350px; /* Fixed height for right column to fit chart + recent data */
+            gap: 0.3rem; /* Reduced gap for more space */
+            padding: 0.3rem;
+            height: calc(100vh - 60px);
+        }
+
+        .config-panel {
+            position: fixed;
+            top: 0;
+            left: -300px;
+            width: 300px;
+            height: 100vh;
+            background-color: #0f0f0f;
+            border-right: 2px solid #00cc00;
+            padding: 1rem;
+            transition: left 0.3s ease;
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .config-panel.open {
+            left: 0;
+        }
+
+        .config-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+            display: none;
+        }
+
+        .config-overlay.show {
+            display: block;
+        }
+
+        .config-section {
+            margin-bottom: 1rem;
+            padding: 0.5rem;
+            background-color: #222;
+            border-radius: 4px;
+            border: 1px solid #333;
+            font-size: 0.9rem;
+        }
+
+        .config-section h3 {
+            color: #00cc00;
+            margin-bottom: 0.5rem;
+            font-size: 1.1rem;
+        }
+
+        .form-group {
+            margin-bottom: 0.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.3rem;
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        .form-group select,
+        .form-group input {
+            width: 100%;
+            padding: 0.3rem;
+            border: 1px solid #333;
+            border-radius: 4px;
+            background-color: #2a2a2a;
+            color: #e0e0e0;
+            font-size: 0.9rem;
+        }
+
+        .control-panel {
+            background-color: #222;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 0.5rem; /* Reduced padding */
+        }
+
+        .control-panel h2 {
+            color: #00cc00;
+            margin-bottom: 0.5rem;
+            text-align: center;
+            font-size: 1rem; /* Smaller */
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.3rem; /* Reduced gap */
+            margin-bottom: 0.5rem;
+        }
+
+        .control-btn {
+            padding: 0.6rem;
+            border: 1px solid #00cc00;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            background-color: #2a2a2a;
+            color: #e0e0e0;
+            transition: background-color 0.2s;
+        }
+
+        .control-btn:hover {
+            background-color: #003300;
+        }
+
+        .data-panel {
+            background-color: #222;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 0.5rem; /* Reduced padding */
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.3rem; /* Reduced gap */
+            margin-bottom: 0.3rem;
+        }
+
+        .data-item {
+            background-color: #2a2a2a;
+            padding: 0.3rem; /* Reduced padding */
+            border-radius: 4px;
+            border-left: 3px solid #00cc00;
+        }
+
+        .data-label {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-bottom: 0.2rem;
+        }
+
+        .data-value {
+            font-size: 0.9rem; /* Slightly smaller */
+            font-weight: bold;
+            color: #00cc00;
+        }
+
+        .chart-container {
+            background-color: #222;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 0.5rem;
+            grid-column: 3 / 4;
+            height: 200px; /* Fixed height for chart */
+        }
+
+        .chart-title {
+            color: #00cc00;
+            margin-bottom: 0.5rem;
+            text-align: center;
+            font-size: 1rem;
+        }
+
+        canvas {
+            height: 100% !important;
+            width: 100% !important;
+        }
+
+        .recent-data {
+            background-color: #222;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 0.5rem;
+            grid-column: 3 / 4;
+            height: 150px; /* Fixed height for recent data */
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        th, td {
+            padding: 0.2rem; /* Reduced padding */
+            text-align: left;
+            border-bottom: 1px solid #333;
+        }
+
+        .valve-controls, .servo-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.3rem; /* Reduced gap */
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 20px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #555;
+            transition: .4s;
+            border-radius: 20px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 2px;
+            bottom: 2px;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #00cc00;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+
+        @media (max-width: 1200px) {
+            .main-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto 350px;
+            }
+            .chart-container {
+                grid-column: 1 / 2;
+            }
+            .recent-data {
+                grid-column: 1 / 2;
+            }
+        }
+
+        .alert {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            z-index: 1001;
+            background-color: #333;
+            border-left: 4px solid #00cc00;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Rocket GSE Control Panel</h1>
+        <button class="config-toggle" onclick="toggleConfigPanel()">Configure</button>
+    </div>
+
+    <div class="main-container">
+        <!-- Mission Control (Left Column) -->
+        <div class="control-panel" id="missionControl">
+            <h2>Mission Control</h2>
+            <div class="button-grid">
+                <button id="readyBtn" class="control-btn" onclick="setMissionStatus('READY')">Ready</button>
+                <button id="setBtn" class="control-btn" onclick="setMissionStatus('SET')">Set</button>
+                <button id="launchBtn" class="control-btn" onclick="setMissionStatus('LAUNCH')">Launch</button>
+                <button class="control-btn" onclick="emergencyStop()">Emergency Stop</button>
+            </div>
+            <div>Status: <span id="missionStatus">IDLE</span></div>
+        </div>
+
+        <!-- Valve & Servo Controls (Middle Column) -->
+        <div class="control-panel" id="controls">
+            <h2>Controls</h2>
+            <div class="valve-controls">
+                <label>Main Valve: <label class="switch"><input type="checkbox" onchange="updateValveStatus('main', this.checked)"><span class="slider"></span></label> <span id="mainStatus">CLOSED</span></label>
+                <label>Fuel Valve: <label class="switch"><input type="checkbox" onchange="updateValveStatus('fuel', this.checked)"><span class="slider"></span></label> <span id="fuelStatus">CLOSED</span></label>
+                <label>Oxidizer Valve: <label class="switch"><input type="checkbox" onchange="updateValveStatus('oxidizer', this.checked)"><span class="slider"></span></label> <span id="oxidizerStatus">CLOSED</span></label>
+                <label>Purge Valve: <label class="switch"><input type="checkbox" onchange="updateValveStatus('purge', this.checked)"><span class="slider"></span></label> <span id="purgeStatus">CLOSED</span></label>
+            </div>
+            <div class="servo-controls">
+                <label>Gimbal X: <input type="range" min="0" max="180" value="90" oninput="sendServoCommand('gimbalX', this.value)"><span id="gimbalXValue">90°</span></label>
+                <label>Gimbal Y: <input type="range" min="0" max="180" value="90" oninput="sendServoCommand('gimbalY', this.value)"><span id="gimbalYValue">90°</span></label>
+                <label>Throttle: <input type="range" min="0" max="100" value="0" oninput="sendServoCommand('throttle', this.value)"><span id="throttleValue">0%</span></label>
+            </div>
+        </div>
+
+        <!-- Sensor Data (Top Right) -->
+        <div class="data-panel" id="sensorData">
+            <h2>Sensor Data</h2>
+            <div class="data-grid">
+                <div class="data-item"><div class="data-label">Pressure</div><div class="data-value" id="pressureValue">0 PSI</div></div>
+                <div class="data-item"><div class="data-label">Temperature</div><div class="data-value" id="temperatureValue">0 °C</div></div>
+                <div class="data-item"><div class="data-label">Flow Rate</div><div class="data-value" id="flowRateValue">0 L/min</div></div>
+                <div class="data-item"><div class="data-label">Voltage</div><div class="data-value" id="voltageValue">0 V</div></div>
+                <div class="data-item"><div class="data-label">Load Cell</div><div class="data-value" id="loadCellValue">0 kg</div></div>
+            </div>
+        </div>
+
+        <!-- Live Chart (Middle Right) -->
+        <div class="chart-container">
+            <h2 class="chart-title">Live Sensor Data</h2>
+            <canvas id="dataChart"></canvas>
+        </div>
+
+        <!-- Recent Data (Bottom Right) -->
+        <div class="recent-data">
+            <h2>Recent Data (Last 3 Entries)</h2>
+            <table>
+                <thead id="recentDataHeader"></thead>
+                <tbody id="recentDataBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Config Panel -->
+    <div id="configPanel" class="config-panel">
+        <div class="config-section">
+            <h3>Communication</h3>
+            <div class="form-group">
+                <label>Type</label>
+                <select id="commType" onchange="updateCommConfig()">
+                    <option value="serial">Serial</option>
+                    <option value="websocket">WebSocket</option>
+                </select>
+            </div>
+        </div>
+        <button onclick="closeConfigPanel()">Close</button>
+    </div>
+    <div id="configOverlay" class="config-overlay" onclick="closeConfigPanel()"></div>
+
+    <script>
+        let chart;
+        let recentData = [];
+        let dataPoints = 0;
+        let missionStatus = 'IDLE';
+        let startTime = Date.now();
+        const configuration = {
+            sensors: ['pressure', 'temperature', 'flowRate', 'voltage', 'loadCell'],
+            maxDataPoints: 20
+        };
+
+        function initChart() {
+            const ctx = document.getElementById('dataChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: configuration.sensors.map((sensor, index) => ({
+                        label: sensor.charAt(0).toUpperCase() + sensor.slice(1),
+                        data: [],
+                        borderColor: `#${(index * 50 + 100).toString(16).padStart(2, '0')}ff00`,
+                        tension: 0.1
+                    }))
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } },
+                    plugins: { legend: { position: 'top', labels: { font: { size: 10 } } } }
+                }
+            });
+        }
+
+        function updateRecentData(data) {
+            recentData.unshift({ time: new Date().toLocaleTimeString(), ...data });
+            if (recentData.length > 3) recentData.pop();
+            updateRecentDataTable();
+        }
+
+        function updateRecentDataTable() {
+            const header = document.getElementById('recentDataHeader');
+            const tbody = document.getElementById('recentDataBody');
+            header.innerHTML = '<tr><th>Time</th>' + configuration.sensors.map(sensor => `<th>${sensor.charAt(0).toUpperCase() + sensor.slice(1)}</th>`).join('');
+            tbody.innerHTML = '';
+            recentData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = '<td>' + row.time + '</td>' + configuration.sensors.map(sensor => `<td>${row[sensor] || 'N/A'}</td>`).join('');
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateDataDisplay(data) {
+            configuration.sensors.forEach(sensor => {
+                const element = document.getElementById(sensor + 'Value');
+                if (element && data[sensor] !== undefined) {
+                    element.textContent = `${data[sensor]} ${sensor === 'loadCell' ? 'kg' : sensor === 'pressure' ? 'PSI' : sensor === 'temperature' ? '°C' : sensor === 'flowRate' ? 'L/min' : 'V'}`;
+                }
+            });
+        }
+
+        function updateChart(data) {
+            const now = new Date().toLocaleTimeString();
+            chart.data.labels.push(now);
+            configuration.sensors.forEach((sensor, index) => {
+                if (data[sensor] !== undefined) chart.data.datasets[index].data.push(parseFloat(data[sensor]));
+            });
+            if (chart.data.labels.length > configuration.maxDataPoints) {
+                chart.data.labels.shift();
+                chart.data.datasets.forEach(dataset => dataset.data.shift());
+            }
+            chart.update('none');
+        }
+
+        function setMissionStatus(status) {
+            missionStatus = status;
+            document.getElementById('missionStatus').textContent = status;
+            if (arduinoInterface) arduinoInterface.setMissionStatus(status);
+            showAlert(`Mission status: ${status}`, 'success');
+        }
+
+        function emergencyStop() {
+            missionStatus = 'EMERGENCY';
+            document.getElementById('missionStatus').textContent = 'EMERGENCY STOP';
+            if (arduinoInterface) arduinoInterface.emergencyStop();
+            showAlert('EMERGENCY STOP ACTIVATED', 'error');
+        }
+
+        function updateSystemTime() {
+            document.getElementById('systemTime').textContent = new Date().toLocaleTimeString();
+        }
+
+        function updateUptime() {
+            const uptime = Date.now() - startTime;
+            const hours = Math.floor(uptime / 3600000);
+            const minutes = Math.floor((uptime % 3600000) / 60000);
+            const seconds = Math.floor((uptime % 60000) / 1000);
+            document.getElementById('uptime').textContent = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function showAlert(message, type) {
+            const alert = document.createElement('div');
+            alert.className = 'alert';
+            alert.style.borderLeftColor = type === 'error' ? '#ff4444' : '#00cc00';
+            alert.textContent = message;
+            document.body.appendChild(alert);
+            setTimeout(() => alert.remove(), 3000);
+        }
+
+        function toggleConfigPanel() {
+            const panel = document.getElementById('configPanel');
+            const overlay = document.getElementById('configOverlay');
+            panel.classList.toggle('open');
+            overlay.classList.toggle('show');
+        }
+
+        function closeConfigPanel() {
+            const panel = document.getElementById('configPanel');
+            const overlay = document.getElementById('configOverlay');
+            panel.classList.remove('open');
+            overlay.classList.remove('show');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            setInterval(updateUptime, 1000);
+            setInterval(updateSystemTime, 1000);
+            // Assume arduinoInterface.onData is set up elsewhere
+        });
+    </script>
+</body>
+</html>
